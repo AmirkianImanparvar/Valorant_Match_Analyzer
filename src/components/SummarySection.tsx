@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, FileDown, RotateCcw, Upload } from 'lucide-react';
 import type { BasicSummary, MatchRecord } from '../types/match';
+import { serializeMatchesCsv } from '../utils/analyzer';
 import { getAgentVisual, getMapImage } from '../utils/assets';
 import type { DashboardTab } from './Sidebar';
 
@@ -50,8 +51,17 @@ export function SummarySection({
   const winStroke =
     (Math.min(Math.max(winPercent, 0), 100) / 100) * circumference;
 
-  const firstDate = matches[0]?.date ?? '—';
-  const lastDate = matches[matches.length - 1]?.date ?? '—';
+  const { firstDate, lastDate } = useMemo(() => {
+    if (matches.length === 0) return { firstDate: '—', lastDate: '—' };
+    let min = matches[0].date;
+    let max = matches[0].date;
+    for (let i = 1; i < matches.length; i += 1) {
+      const d = matches[i].date;
+      if (d < min) min = d;
+      if (d > max) max = d;
+    }
+    return { firstDate: min, lastDate: max };
+  }, [matches]);
 
   const bgAssets = useMemo(() => {
     const uniqueAgents = Array.from(new Set(matches.map((m) => m.agent)));
@@ -79,13 +89,7 @@ export function SummarySection({
   }, [matches]);
 
   const handleExportSummary = () => {
-    const header =
-      'date,agent,map,kills,deaths,assists,result,headshot_percent';
-    const rows = matches.map(
-      (m) =>
-        `${m.date},${m.agent},${m.map},${m.kills},${m.deaths},${m.assists},${m.result},${m.headshot_percent}`
-    );
-    const blob = new Blob([[header, ...rows].join('\n')], {
+    const blob = new Blob([serializeMatchesCsv(matches)], {
       type: 'text/csv;charset=utf-8;',
     });
     const url = URL.createObjectURL(blob);

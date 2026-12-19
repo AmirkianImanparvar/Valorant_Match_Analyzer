@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Filter, X } from 'lucide-react';
 import type { GroupedStats, MatchRecord } from '../types/match';
 import { getAgentTheme, getAgentVisual, getMapImage } from '../utils/assets';
@@ -20,6 +20,8 @@ export function AgentProfileModal({
   onClose,
 }: AgentProfileModalProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setImgFailed(false);
@@ -27,11 +29,39 @@ export function AgentProfileModal({
 
   useEffect(() => {
     if (!agent) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeBtnRef.current?.focus();
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+      prevFocused?.focus?.();
+    };
   }, [agent, onClose]);
 
   const agentMatches = useMemo(() => {
@@ -51,24 +81,33 @@ export function AgentProfileModal({
   const mapBreakdown = useMemo(() => {
     const mapGroups = new Map<
       string,
-      { wins: number; matches: number; kills: number; deaths: number }
+      { label: string; wins: number; matches: number; kills: number; deaths: number }
     >();
     for (const m of agentMatches) {
-      const existing = mapGroups.get(m.map) ?? {
+      const rawName = m.map.trim();
+      const normKey = rawName.toLowerCase();
+      const existing = mapGroups.get(normKey) ?? {
+        label: rawName,
         wins: 0,
         matches: 0,
         kills: 0,
         deaths: 0,
       };
+      if (
+        existing.label === existing.label.toLowerCase() &&
+        rawName !== rawName.toLowerCase()
+      ) {
+        existing.label = rawName;
+      }
       existing.matches += 1;
       if (m.result === 'Win') existing.wins += 1;
       existing.kills += m.kills;
       existing.deaths += m.deaths;
-      mapGroups.set(m.map, existing);
+      mapGroups.set(normKey, existing);
     }
-    return Array.from(mapGroups.entries())
-      .map(([name, s]) => ({
-        name,
+    return Array.from(mapGroups.values())
+      .map((s) => ({
+        name: s.label,
         wins: s.wins,
         matches: s.matches,
         winRate: (s.wins / s.matches) * 100,
@@ -93,10 +132,12 @@ export function AgentProfileModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         className="relative grid max-h-[90vh] w-full max-w-5xl grid-cols-1 overflow-y-auto rounded-[28px] border border-zinc-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#1E1F23] lg:grid-cols-12 lg:overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <button
+          ref={closeBtnRef}
           type="button"
           onClick={onClose}
           aria-label="Close agent details"

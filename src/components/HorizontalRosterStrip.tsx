@@ -84,9 +84,9 @@ export function HorizontalRosterStrip({
       {/* Horizontal Grid Strip with 1px Vertical Cell Dividers */}
       <div className="overflow-x-auto">
         <div
-          className="grid min-w-[640px] divide-x divide-zinc-200 dark:divide-white/[0.08]"
+          className="grid divide-x divide-zinc-200 dark:divide-white/[0.08]"
           style={{
-            gridTemplateColumns: `repeat(${Math.max(items.length, 1)}, minmax(0, 1fr))`,
+            gridTemplateColumns: `repeat(${Math.max(items.length, 1)}, minmax(180px, 1fr))`,
           }}
         >
           {items.map((item) => {

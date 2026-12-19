@@ -19,8 +19,95 @@ export const REQUIRED_COLUMNS = [
   'headshot_percent',
 ] as const;
 
+export const MAX_CSV_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+export const MAX_CSV_ROWS = 10_000;
+const MAX_TEXT_FIELD_LENGTH = 80;
+const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/g;
+
+function sanitizeTextField(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(CONTROL_CHARS_RE, '').trim();
+}
+
+function parseStrictNonNegativeInt(raw: unknown): number | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) return null;
+  const num = Number(trimmed);
+  if (!Number.isSafeInteger(num) || num < 0) return null;
+  return num;
+}
+
+function parseStrictHeadshotPercent(raw: unknown): number | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || !/^\d+(?:\.\d+)?$/.test(trimmed)) return null;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < 0 || num > 100) return null;
+  return num;
+}
+
+function normalizeMatchResult(raw: unknown): 'Win' | 'Loss' | null {
+  const cleaned = sanitizeTextField(raw).toLowerCase();
+  if (cleaned === 'win') return 'Win';
+  if (cleaned === 'loss') return 'Loss';
+  return null;
+}
+
+function normalizeAndValidateDate(raw: unknown): string | null {
+  const cleaned = sanitizeTextField(raw);
+  if (!cleaned) return null;
+
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleaned);
+  if (!isoMatch) return null;
+
+  const year = Number(isoMatch[1]);
+  const month = Number(isoMatch[2]);
+  const day = Number(isoMatch[3]);
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return cleaned;
+}
+
+function escapeCsvCell(value: string | number): string {
+  const raw = String(value);
+  const formulaSafe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\n\r]/.test(formulaSafe)) {
+    return `"${formulaSafe.replace(/"/g, '""')}"`;
+  }
+  return formulaSafe;
+}
+
+export function serializeMatchesCsv(matches: MatchRecord[]): string {
+  const header = REQUIRED_COLUMNS.join(',');
+  const rows = matches.map((m) =>
+    [
+      escapeCsvCell(m.date),
+      escapeCsvCell(m.agent),
+      escapeCsvCell(m.map),
+      escapeCsvCell(m.kills),
+      escapeCsvCell(m.deaths),
+      escapeCsvCell(m.assists),
+      escapeCsvCell(m.result),
+      escapeCsvCell(m.headshot_percent),
+    ].join(',')
+  );
+  return [header, ...rows].join('\n');
+}
+
 export function validateColumns(columns: string[]): ValidationResult {
-  const normalized = columns.map((c) => c.trim());
+  const normalized = columns.map((c) => sanitizeTextField(c));
   const missingColumns = REQUIRED_COLUMNS.filter(
     (col) => !normalized.includes(col)
   );
@@ -44,10 +131,21 @@ export function parseMatchesCsv(csvText: string): {
   matches: MatchRecord[];
   validation: ValidationResult;
 } {
+  if (csvText.length > MAX_CSV_FILE_SIZE_BYTES) {
+    return {
+      matches: [],
+      validation: {
+        valid: false,
+        missingColumns: [],
+        error: 'Error: CSV file exceeds the maximum allowed size of 5 MB.',
+      },
+    };
+  }
+
   const parsed = Papa.parse<Record<string, string>>(csvText, {
     header: true,
     skipEmptyLines: true,
-    transformHeader: (header) => header.trim(),
+    transformHeader: (header) => sanitizeTextField(header),
   });
 
   const fields = parsed.meta.fields ?? [];
@@ -57,40 +155,94 @@ export function parseMatchesCsv(csvText: string): {
     return { matches: [], validation };
   }
 
-  const matches: MatchRecord[] = [];
-  for (const row of parsed.data) {
-    const date = (row.date ?? '').trim();
-    const agent = (row.agent ?? '').trim();
-    const map = (row.map ?? '').trim();
-    const result = (row.result ?? '').trim();
-    const kills = Number(row.kills);
-    const deaths = Number(row.deaths);
-    const assists = Number(row.assists);
-    const headshot_percent = Number(row.headshot_percent);
+  if (parsed.data.length > MAX_CSV_ROWS) {
+    return {
+      matches: [],
+      validation: {
+        valid: false,
+        missingColumns: [],
+        foundColumns: validation.foundColumns,
+        error: `Error: CSV file exceeds the maximum supported limit of ${MAX_CSV_ROWS.toLocaleString()} rows.`,
+      },
+    };
+  }
 
-    if (
-      !date ||
-      !agent ||
-      !map ||
-      Number.isNaN(kills) ||
-      Number.isNaN(deaths) ||
-      Number.isNaN(assists) ||
-      Number.isNaN(headshot_percent)
-    ) {
+  const matches: MatchRecord[] = [];
+  const seenKeys = new Set<string>();
+  const reasonCounts = new Map<string, number>();
+  let skippedRows = 0;
+  let duplicateRows = 0;
+
+  const addReason = (reason: string) => {
+    reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
+  };
+
+  for (const row of parsed.data) {
+    const date = normalizeAndValidateDate(row.date);
+    const agent = sanitizeTextField(row.agent);
+    const map = sanitizeTextField(row.map);
+    const result = normalizeMatchResult(row.result);
+    const kills = parseStrictNonNegativeInt(row.kills);
+    const deaths = parseStrictNonNegativeInt(row.deaths);
+    const assists = parseStrictNonNegativeInt(row.assists);
+    const headshot_percent = parseStrictHeadshotPercent(row.headshot_percent);
+
+    const rowErrors: string[] = [];
+    if (!date) rowErrors.push('invalid date (expected YYYY-MM-DD)');
+    if (!agent || agent.length > MAX_TEXT_FIELD_LENGTH) {
+      rowErrors.push('invalid agent name');
+    }
+    if (!map || map.length > MAX_TEXT_FIELD_LENGTH) {
+      rowErrors.push('invalid map name');
+    }
+    if (!result) rowErrors.push('invalid result (expected Win or Loss)');
+    if (kills === null || deaths === null || assists === null) {
+      rowErrors.push('negative or non-integer kills/deaths/assists');
+    }
+    if (headshot_percent === null) {
+      rowErrors.push('headshot_percent outside 0–100');
+    }
+
+    if (rowErrors.length > 0) {
+      skippedRows += 1;
+      for (const reason of rowErrors) {
+        addReason(reason);
+      }
       continue;
     }
 
+    const dedupeKey = [
+      date!,
+      agent.toLowerCase(),
+      map.toLowerCase(),
+      kills!,
+      deaths!,
+      assists!,
+      result!,
+      headshot_percent!,
+    ].join('|');
+
+    if (seenKeys.has(dedupeKey)) {
+      duplicateRows += 1;
+      continue;
+    }
+    seenKeys.add(dedupeKey);
+
     matches.push({
-      date,
+      date: date!,
       agent,
       map,
-      kills,
-      deaths,
-      assists,
-      result,
-      headshot_percent,
+      kills: kills!,
+      deaths: deaths!,
+      assists: assists!,
+      result: result!,
+      headshot_percent: headshot_percent!,
     });
   }
+
+  const rejectionReasons = Array.from(reasonCounts.entries()).map(
+    ([reason, count]) => `${count} row${count === 1 ? '' : 's'} with ${reason}`
+  );
 
   if (matches.length === 0) {
     return {
@@ -98,12 +250,27 @@ export function parseMatchesCsv(csvText: string): {
       validation: {
         valid: false,
         missingColumns: [],
-        error: 'Error: No valid match rows found in the CSV file.',
+        foundColumns: validation.foundColumns,
+        skippedRows,
+        duplicateRows,
+        rejectionReasons,
+        error:
+          rejectionReasons.length > 0
+            ? `Error: No valid match rows found (${rejectionReasons.join('; ')}).`
+            : 'Error: No valid match rows found in the CSV file.',
       },
     };
   }
 
-  return { matches, validation };
+  return {
+    matches,
+    validation: {
+      ...validation,
+      skippedRows,
+      duplicateRows,
+      rejectionReasons,
+    },
+  };
 }
 
 export function computeBasicSummary(matches: MatchRecord[]): BasicSummary {
@@ -160,25 +327,31 @@ function computeGroupedStats(
   matches: MatchRecord[],
   key: 'agent' | 'map'
 ): GroupedStats[] {
-  const groups = new Map<string, MatchRecord[]>();
+  const groups = new Map<string, { label: string; items: MatchRecord[] }>();
 
   for (const match of matches) {
-    const groupName = match[key];
-    const existing = groups.get(groupName);
+    const rawName = match[key].trim();
+    const normKey = rawName.toLowerCase();
+    const existing = groups.get(normKey);
     if (existing) {
-      existing.push(match);
+      if (
+        existing.label === existing.label.toLowerCase() &&
+        rawName !== rawName.toLowerCase()
+      ) {
+        existing.label = rawName;
+      }
+      existing.items.push(match);
     } else {
-      groups.set(groupName, [match]);
+      groups.set(normKey, { label: rawName, items: [match] });
     }
   }
 
   const result: GroupedStats[] = [];
-  const sortedNames = Array.from(groups.keys()).sort((a, b) =>
-    a.localeCompare(b)
+  const sortedEntries = Array.from(groups.values()).sort((a, b) =>
+    a.label.localeCompare(b.label)
   );
 
-  for (const name of sortedNames) {
-    const items = groups.get(name)!;
+  for (const { label: name, items } of sortedEntries) {
     const count = items.length;
     const wins = items.filter((m) => m.result === 'Win').length;
     const sumKills = items.reduce((s, m) => s + m.kills, 0);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -8,6 +8,7 @@ import {
   Download,
 } from 'lucide-react';
 import type { MatchRecord } from '../types/match';
+import { serializeMatchesCsv } from '../utils/analyzer';
 import { MediaAvatar } from './MediaAvatar';
 
 interface MatchLogTableProps {
@@ -48,6 +49,20 @@ export function MatchLogTable({
     () => Array.from(new Set(matches.map((m) => m.map))).sort(),
     [matches]
   );
+
+  useEffect(() => {
+    if (agentFilter !== 'all' && !uniqueAgents.includes(agentFilter)) {
+      setAgentFilter('all');
+      setPage(1);
+    }
+  }, [agentFilter, uniqueAgents]);
+
+  useEffect(() => {
+    if (mapFilter !== 'all' && !uniqueMaps.includes(mapFilter)) {
+      setMapFilter('all');
+      setPage(1);
+    }
+  }, [mapFilter, uniqueMaps]);
 
   const filteredMatches = useMemo(() => {
     return matches.filter((m) => {
@@ -104,13 +119,7 @@ export function MatchLogTable({
   };
 
   const handleExportFiltered = () => {
-    const header =
-      'date,agent,map,kills,deaths,assists,result,headshot_percent';
-    const rows = sortedMatches.map(
-      (m) =>
-        `${m.date},${m.agent},${m.map},${m.kills},${m.deaths},${m.assists},${m.result},${m.headshot_percent}`
-    );
-    const blob = new Blob([[header, ...rows].join('\n')], {
+    const blob = new Blob([serializeMatchesCsv(sortedMatches)], {
       type: 'text/csv;charset=utf-8;',
     });
     const url = URL.createObjectURL(blob);

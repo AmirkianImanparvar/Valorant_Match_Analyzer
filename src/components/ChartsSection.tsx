@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { BarChart2, Download, TrendingUp } from 'lucide-react';
 import {
   Area,
@@ -43,8 +43,21 @@ function downloadSvgAsPng(
   const svg = container.querySelector('svg.recharts-surface');
   if (!svg) return;
 
+  const rect = svg.getBoundingClientRect();
+  const width = Math.max(rect.width, 1);
+  const height = Math.max(rect.height, 1);
+  const scale = Math.min(Math.max(2, 1280 / width), 4);
+
+  const clonedSvg = svg.cloneNode(true) as SVGSVGElement;
+  clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clonedSvg.setAttribute('width', String(width));
+  clonedSvg.setAttribute('height', String(height));
+  if (!clonedSvg.getAttribute('viewBox')) {
+    clonedSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  }
+
   const serializer = new XMLSerializer();
-  const svgString = serializer.serializeToString(svg);
+  const svgString = serializer.serializeToString(clonedSvg);
   const svgBlob = new Blob([svgString], {
     type: 'image/svg+xml;charset=utf-8',
   });
@@ -52,11 +65,9 @@ function downloadSvgAsPng(
   const img = new Image();
 
   img.onload = () => {
-    const rect = svg.getBoundingClientRect();
-    const scale = 2;
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(rect.width, 640) * scale;
-    canvas.height = Math.max(rect.height, 320) * scale;
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.fillStyle = isDark ? '#272A30' : '#FFFFFF';
@@ -68,6 +79,10 @@ function downloadSvgAsPng(
       link.download = fileName;
       link.click();
     }
+    URL.revokeObjectURL(url);
+  };
+
+  img.onerror = () => {
     URL.revokeObjectURL(url);
   };
 
@@ -496,6 +511,11 @@ export function ChartsSection({
   const killsGradId = `kills-area-${uid}`;
   const hsGradId = `hs-area-${uid}`;
 
+  const sortedMatches = useMemo(
+    () => [...matches].sort((a, b) => a.date.localeCompare(b.date)),
+    [matches]
+  );
+
   const agentWinData = buildBarData(agentStats, (s) => s.winRate, '%', 0);
   const mapWinData = buildBarData(mapStats, (s) => s.winRate, '%', 0);
   const mapKdData = buildBarData(mapStats, (s) => s.kdRatio, '', 2);
@@ -568,7 +588,7 @@ export function ChartsSection({
           >
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
-                data={matches}
+                data={sortedMatches}
                 margin={{ top: 10, right: 14, left: -16, bottom: 18 }}
               >
                 <defs>
@@ -635,7 +655,7 @@ export function ChartsSection({
           >
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
-                data={matches}
+                data={sortedMatches}
                 margin={{ top: 10, right: 14, left: -16, bottom: 18 }}
               >
                 <defs>

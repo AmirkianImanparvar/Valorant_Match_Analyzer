@@ -15,6 +15,7 @@ import type { CSSProperties } from 'react';
 import { AgentElementBackdrop } from './components/AgentElementBackdrop';
 import type { GroupedStats, MatchRecord } from './types/match';
 import {
+  MAX_CSV_FILE_SIZE_BYTES,
   REQUIRED_COLUMNS,
   computeAgentPerformance,
   computeBasicSummary,
@@ -122,6 +123,15 @@ export function App() {
       return;
     }
 
+    if (file.size > MAX_CSV_FILE_SIZE_BYTES) {
+      setFeedback({
+        type: 'error',
+        fileName: file.name,
+        message: 'File exceeds the maximum allowed size of 5 MB.',
+      });
+      return;
+    }
+
     setFeedback(null);
     try {
       const text = await file.text();
@@ -140,10 +150,25 @@ export function App() {
       setSourceName(file.name);
       setIsCustomData(true);
       setSearchQuery('');
+      const notes: string[] = [];
+      if (validation.skippedRows && validation.skippedRows > 0) {
+        const reasonDetail =
+          validation.rejectionReasons && validation.rejectionReasons.length > 0
+            ? ` (${validation.rejectionReasons.join('; ')})`
+            : '';
+        notes.push(
+          `skipped ${validation.skippedRows} invalid row${validation.skippedRows === 1 ? '' : 's'}${reasonDetail}`
+        );
+      }
+      if (validation.duplicateRows && validation.duplicateRows > 0) {
+        notes.push(
+          `ignored ${validation.duplicateRows} duplicate row${validation.duplicateRows === 1 ? '' : 's'}`
+        );
+      }
       setFeedback({
         type: 'success',
         fileName: file.name,
-        message: `Validated ${REQUIRED_COLUMNS.length}/${REQUIRED_COLUMNS.length} required columns and loaded ${parsed.length} matches.`,
+        message: `Validated ${REQUIRED_COLUMNS.length}/${REQUIRED_COLUMNS.length} required columns and loaded ${parsed.length} matches${notes.length > 0 ? `; ${notes.join(', ')}` : ''}.`,
         foundColumns: validation.foundColumns,
         rowCount: parsed.length,
       });

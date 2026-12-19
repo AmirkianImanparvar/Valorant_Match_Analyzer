@@ -131,6 +131,20 @@ export function CompareView({
     setSideBName(sideA.name);
   };
 
+  const handleSelectA = (nextName: string) => {
+    if (sideB && nextName === sideB.name && sideA) {
+      setSideBName(sideA.name);
+    }
+    setSideAName(nextName);
+  };
+
+  const handleSelectB = (nextName: string) => {
+    if (sideA && nextName === sideA.name && sideB) {
+      setSideAName(sideB.name);
+    }
+    setSideBName(nextName);
+  };
+
   if (pool.length < 2 || !sideA || !sideB) {
     return (
       <section className="rounded-[28px] border border-zinc-200 bg-white p-8 text-center dark:border-white/[0.06] dark:bg-[#2B2D33]">
@@ -223,6 +237,9 @@ export function CompareView({
       [sideA.name]: Number(sideA.averageAssists.toFixed(2)),
       [sideB.name]: Number(sideB.averageAssists.toFixed(2)),
     },
+  ];
+
+  const hsBarData = [
     {
       metric: 'Avg HS %',
       [sideA.name]: Number(sideA.averageHeadshotPercent.toFixed(2)),
@@ -300,7 +317,7 @@ export function CompareView({
               <select
                 id="compare-select-a"
                 value={sideA.name}
-                onChange={(e) => setSideAName(e.target.value)}
+                onChange={(e) => handleSelectA(e.target.value)}
                 className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-900 outline-none focus:border-[#FB7185] dark:border-white/[0.08] dark:bg-[#1B1C20] dark:text-zinc-100"
               >
                 {pool.map((item) => (
@@ -339,7 +356,7 @@ export function CompareView({
               <select
                 id="compare-select-b"
                 value={sideB.name}
-                onChange={(e) => setSideBName(e.target.value)}
+                onChange={(e) => handleSelectB(e.target.value)}
                 className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-900 outline-none focus:border-[#38BDF8] dark:border-white/[0.08] dark:bg-[#1B1C20] dark:text-zinc-100"
               >
                 {pool.map((item) => (
@@ -427,63 +444,120 @@ export function CompareView({
               Grouped averages comparing {sideA.name} vs {sideB.name}
             </p>
           </div>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={groupedBarData}
-                margin={{ top: 12, right: 12, left: -12, bottom: 4 }}
-                barGap={6}
-              >
-                <CartesianGrid
-                  vertical={false}
-                  strokeDasharray="3 4"
-                  stroke={gridStroke}
-                />
-                <XAxis
-                  dataKey="metric"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: tickColor, fontSize: 12, fontWeight: 500 }}
-                  dy={6}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{
-                    fill: tickColor,
-                    fontSize: 11,
-                    fontFamily: 'JetBrains Mono, monospace',
-                  }}
-                />
-                <Tooltip
-                  cursor={{
-                    fill: isDark
-                      ? 'rgba(255,255,255,0.03)'
-                      : 'rgba(0,0,0,0.03)',
-                    radius: 8,
-                  }}
-                  content={<CompareBarTooltip />}
-                />
-                <Legend
-                  wrapperStyle={{
-                    fontSize: '12px',
-                    paddingTop: '12px',
-                  }}
-                />
-                <Bar
-                  dataKey={sideA.name}
-                  fill="#FB7185"
-                  radius={[8, 8, 4, 4]}
-                  maxBarSize={32}
-                />
-                <Bar
-                  dataKey={sideB.name}
-                  fill="#38BDF8"
-                  radius={[8, 8, 4, 4]}
-                  maxBarSize={32}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="grid w-full grid-cols-1 gap-4 sm:h-72 sm:grid-cols-12 sm:gap-3">
+            <div className="h-64 sm:col-span-8 sm:h-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={groupedBarData}
+                  margin={{ top: 12, right: 8, left: -12, bottom: 4 }}
+                  barGap={6}
+                >
+                  <CartesianGrid
+                    vertical={false}
+                    strokeDasharray="3 4"
+                    stroke={gridStroke}
+                  />
+                  <XAxis
+                    dataKey="metric"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: tickColor, fontSize: 12, fontWeight: 500 }}
+                    dy={6}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{
+                      fill: tickColor,
+                      fontSize: 11,
+                      fontFamily: 'JetBrains Mono, monospace',
+                    }}
+                  />
+                  <Tooltip
+                    cursor={{
+                      fill: isDark
+                        ? 'rgba(255,255,255,0.03)'
+                        : 'rgba(0,0,0,0.03)',
+                      radius: 8,
+                    }}
+                    content={<CompareBarTooltip />}
+                  />
+                  <Legend
+                    wrapperStyle={{
+                      fontSize: '12px',
+                      paddingTop: '12px',
+                    }}
+                  />
+                  <Bar
+                    dataKey={sideA.name}
+                    fill="#FB7185"
+                    radius={[8, 8, 4, 4]}
+                    maxBarSize={32}
+                  />
+                  <Bar
+                    dataKey={sideB.name}
+                    fill="#38BDF8"
+                    radius={[8, 8, 4, 4]}
+                    maxBarSize={32}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="h-52 border-t border-zinc-200/70 pt-3 dark:border-white/[0.06] sm:col-span-4 sm:h-full sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={hsBarData}
+                  margin={{ top: 12, right: 8, left: -10, bottom: 32 }}
+                  barGap={8}
+                >
+                  <CartesianGrid
+                    vertical={false}
+                    strokeDasharray="3 4"
+                    stroke={gridStroke}
+                  />
+                  <XAxis
+                    dataKey="metric"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: tickColor, fontSize: 12, fontWeight: 500 }}
+                    dy={6}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    unit="%"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{
+                      fill: tickColor,
+                      fontSize: 10,
+                      fontFamily: 'JetBrains Mono, monospace',
+                    }}
+                  />
+                  <Tooltip
+                    cursor={{
+                      fill: isDark
+                        ? 'rgba(255,255,255,0.03)'
+                        : 'rgba(0,0,0,0.03)',
+                      radius: 8,
+                    }}
+                    content={<CompareBarTooltip />}
+                  />
+                  <Bar
+                    dataKey={sideA.name}
+                    fill="#FB7185"
+                    radius={[8, 8, 4, 4]}
+                    maxBarSize={32}
+                  />
+                  <Bar
+                    dataKey={sideB.name}
+                    fill="#38BDF8"
+                    radius={[8, 8, 4, 4]}
+                    maxBarSize={32}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
 

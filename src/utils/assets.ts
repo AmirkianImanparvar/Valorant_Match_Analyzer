@@ -464,15 +464,23 @@ export const MAP_VISUALS: Record<string, string> = {
   Lotus: '/images/maps/lotus.png',
 };
 
+const AGENT_VISUALS_BY_LOWER = new Map<string, AgentVisualMeta>(
+  Object.entries(AGENT_VISUALS).map(([k, v]) => [k.toLowerCase(), v])
+);
+
+const MAP_VISUALS_BY_LOWER = new Map<string, string>(
+  Object.entries(MAP_VISUALS).map(([k, v]) => [k.toLowerCase(), v])
+);
+
 export function getAgentVisual(name: string): AgentVisualMeta | undefined {
-  return AGENT_VISUALS[name];
+  return AGENT_VISUALS[name] ?? AGENT_VISUALS_BY_LOWER.get(name.trim().toLowerCase());
 }
 
 export function getAgentTheme(name: string): AgentHeroTheme {
-  const exact = AGENT_VISUALS[name]?.theme;
+  const key = name.trim().toLowerCase();
+  const exact = AGENT_VISUALS[name]?.theme ?? AGENT_VISUALS_BY_LOWER.get(key)?.theme;
   if (exact) return exact;
 
-  const key = name.trim().toLowerCase();
   const extended = EXTENDED_AGENT_THEMES[key];
   if (extended) return extended;
 
@@ -484,5 +492,5 @@ export function getAgentTheme(name: string): AgentHeroTheme {
 }
 
 export function getMapImage(name: string): string | undefined {
-  return MAP_VISUALS[name];
+  return MAP_VISUALS[name] ?? MAP_VISUALS_BY_LOWER.get(name.trim().toLowerCase());
 }

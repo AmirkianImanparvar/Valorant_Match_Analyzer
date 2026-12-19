@@ -1,4 +1,4 @@
-export type MatchResult = 'Win' | 'Loss' | string;
+export type MatchResult = 'Win' | 'Loss';
 
 export interface MatchRecord {
   date: string;
@@ -15,6 +15,9 @@ export interface ValidationResult {
   valid: boolean;
   missingColumns: string[];
   foundColumns?: string[];
+  skippedRows?: number;
+  duplicateRows?: number;
+  rejectionReasons?: string[];
   error?: string;
 }
 
