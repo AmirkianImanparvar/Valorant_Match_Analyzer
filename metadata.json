@@ -1,0 +1,5 @@
+{
+  "name": "Valorant Match Analyzer",
+  "description": "Analyzes Valorant match performance from CSV data with summary statistics, agent and map breakdowns, and interactive charts.",
+  "requestFramePermissions": []
+}
