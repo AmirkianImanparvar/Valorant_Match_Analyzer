@@ -11,7 +11,7 @@ All **original match data (`Data/Matches.csv`) and calculation formulas remain s
 ### 1. Migration from Python to Interactive Web App
 - Rebuilt CSV parsing and all original Python statistical aggregations entirely client-side (`src/utils/analyzer.ts`) using `PapaParse`, preserving exact formulas and dataset values.
 - Preserved the original `Data/Matches.csv` dataset (20 matches, 5 agents: `Jett`, `Sova`, `Reyna`, `Killjoy`, `Omen`; 5 maps: `Haven`, `Split`, `Ascent`, `Bind`, `Lotus`) verbatim at `public/data/matches.csv`.
-- Removed leftover Python runtime files (`main.py`, `requirements.txt`) for a clean Node/Vite setup.
+- Removed leftover Python runtime files (`main.py`, `requirements.txt`) and `bun.lock` for a clean Node/npm/Vite setup.
 - Added whole-viewport **Drag & Drop** CSV upload with strict validation of all 8 required columns (`date,agent,map,kills,deaths,assists,result,headshot_percent`) and structured `OK:` / `Missing:` feedback banners.
 
 ### 2. Core Layout & Dashboard Sections
@@ -58,6 +58,7 @@ All **original match data (`Data/Matches.csv`) and calculation formulas remain s
 ## Project Structure
 
 ```text
+├── Charts/                           # Original static PNG charts from the Python version
 ├── Data/Matches.csv                  # Original repository dataset
 ├── public/
 │   ├── data/matches.csv              # Served copy of the dataset
@@ -97,8 +98,13 @@ date,agent,map,kills,deaths,assists,result,headshot_percent
 
 ## Development & Build
 
+**Prerequisites:** Node.js (v20+ / v22 recommended) and `npm`.
+
 ```bash
-# Start development server
+# 1. Install dependencies
+npm install
+
+# 2. Start the development server (http://localhost:3000)
 npm run dev
 
 # Run TypeScript type check
@@ -106,4 +112,9 @@ npm run lint
 
 # Build for production
 npm run build
+
+# Preview production build locally
+npm run preview
 ```
+
+> **Note:** Always run `npm install` before `npm run dev` on a fresh clone so the required packages are available before starting Vite.

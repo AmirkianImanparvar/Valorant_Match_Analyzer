@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Crosshair,
@@ -32,6 +32,8 @@ interface ValorantOverviewBentoProps {
 }
 
 function AgentHeroBackdrop({ theme }: { theme: AgentHeroTheme }) {
+  const uid = useId().replace(/:/g, '');
+  const kjGridId = `kj-grid-${uid}`;
   const { motif } = theme;
   if (motif === 'extended') {
     return (
@@ -216,7 +218,7 @@ function AgentHeroBackdrop({ theme }: { theme: AgentHeroTheme }) {
         {/* Technical blueprint grid & hexagonal engineering brackets */}
         <defs>
           <pattern
-            id="kj-grid"
+            id={kjGridId}
             width="36"
             height="36"
             patternUnits="userSpaceOnUse"
@@ -229,7 +231,7 @@ function AgentHeroBackdrop({ theme }: { theme: AgentHeroTheme }) {
             />
           </pattern>
         </defs>
-        <rect width="800" height="320" fill="url(#kj-grid)" />
+        <rect width="800" height="320" fill={`url(#${kjGridId})`} />
         <polygon
           points="590,42 662,84 662,168 590,210 518,168 518,84"
           fill="rgba(253,224,71,0.06)"

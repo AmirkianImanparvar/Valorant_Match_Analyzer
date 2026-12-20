@@ -364,8 +364,7 @@ function computeGroupedStats(
     const averageAssists = sumAssists / count;
     const averageHeadshotPercent = sumHeadshot / count;
     const winRate = (wins / count) * 100;
-    const kdRatio =
-      averageDeaths > 0 ? averageKills / averageDeaths : averageKills;
+    const kdRatio = sumDeaths > 0 ? sumKills / sumDeaths : sumKills;
 
     result.push({
       name,

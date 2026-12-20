@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 export type ExtendedGeometricMotif =
   | 'viper'
   | 'phoenix'
@@ -25,6 +27,9 @@ export function AgentGeometricArt({
   secondaryHex = '#38BDF8',
   className = '',
 }: AgentGeometricArtProps) {
+  const uid = useId().replace(/:/g, '');
+  const viperHatchId = `viper-hatch-${uid}`;
+  const latticePatternId = `geo-lattice-pattern-${uid}`;
   const baseClass = `pointer-events-none absolute inset-0 h-full w-full ${className}`;
 
   if (motif === 'viper') {
@@ -37,7 +42,7 @@ export function AgentGeometricArt({
       >
         <defs>
           <pattern
-            id="viper-hatch"
+            id={viperHatchId}
             width="28"
             height="28"
             patternUnits="userSpaceOnUse"
@@ -54,7 +59,7 @@ export function AgentGeometricArt({
             />
           </pattern>
         </defs>
-        <rect width="640" height="420" fill="url(#viper-hatch)" />
+        <rect width="640" height="420" fill={`url(#${viperHatchId})`} />
         <polygon
           points="320,24 590,396 50,396"
           fill="none"
@@ -382,7 +387,7 @@ export function AgentGeometricArt({
       >
         <defs>
           <pattern
-            id="geo-lattice-pattern"
+            id={latticePatternId}
             width="64"
             height="64"
             patternUnits="userSpaceOnUse"
@@ -397,7 +402,7 @@ export function AgentGeometricArt({
             <circle cx="32" cy="32" r="2.2" fill={secondaryHex} fillOpacity="0.35" />
           </pattern>
         </defs>
-        <rect width="640" height="420" fill="url(#geo-lattice-pattern)" />
+        <rect width="640" height="420" fill={`url(#${latticePatternId})`} />
         <polygon
           points="320,40 530,210 320,380 110,210"
           fill="none"
